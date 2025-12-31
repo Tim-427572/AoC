@@ -23,6 +23,7 @@ import requests  # type: ignore[import-untyped]
 import scipy
 import socket
 import sys
+import time
 
 from argparse import ArgumentParser
 from collections import defaultdict
@@ -722,6 +723,7 @@ def _button_to_coord(s, dimension):
 def day10(example=False, override=False, **kwargs):
     """There are three lights!!!"""
     _ = kwargs
+    t = time.time()
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
         day = ("[.##.] (3) (1,3) (2) (2,3) (0,2) (0,1) {3,5,4,7}\n"
@@ -737,6 +739,7 @@ def day10(example=False, override=False, **kwargs):
         optomizer = [1] * len(buttons)
         p2 += scipy.optimize.linprog(optomizer, A_eq=button_array.T, b_eq=result_array, integrality=optomizer).fun
     log.info(f"Part 2: {p2}")
+    log.info(time.time() - t)
 
 
 def day11(start="you", example=False, override=False, **kwargs):
@@ -798,7 +801,14 @@ def day12(example=False, override=False, **kwargs):
         required_area = np.sum(np.multiply.outer(np.array(shape_sizes), np.array(counts)).diagonal())
         if required_area > area:  # Can't fit!
             continue
-        # Just blindly assume they can fit somehow?
+        a = np.full(len(counts), 9)
+        b = np.array(counts)
+        no_overlap_area = np.sum(np.multiply.outer(a, b).diagonal())
+        # Check to see if they would fit with no overlap between tiles.
+        if no_overlap_area > area:  # Need to pack somehow?
+            err_msg = f"This grid needs some packing? {area} < {no_overlap_area} for {counts}"
+            raise RuntimeError(err_msg)
+        # If it fits, I sits?
         p1 += 1
     log.info(f"Part 1: {p1}")
 
