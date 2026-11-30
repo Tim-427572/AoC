@@ -1,0 +1,417 @@
+"""
+Advent of Code.
+
+Never did spend the time to work out how to get oAuth to work so this code expects you to
+manually copy over your session cookie value.
+Using a web browser inspect the cookies when logged into the Advent of Code website.
+Copy the value from the "session" cookie into a text file called "session.txt"
+"""  # noqa: CPY001
+
+# import copy
+# import cpmpy as cp
+# import curses  # pip install windows-curses
+import inspect
+# import itertools
+import logging
+import math
+# import re
+import sys
+# import time
+# import networkx as nx
+import pathlib
+import socket
+from argparse import ArgumentParser
+# from collections import defaultdict
+from os import path
+
+import numpy as np
+import requests  # type: ignore[import-untyped]
+import dill
+# from shapely import geometry
+
+# Constants
+_NAME = pathlib.Path(__file__).stem
+_CODE_PATH = r"c:\AoC"
+_YEAR = 2025
+_OFFLINE = False
+
+# Create and configure logger
+logging.basicConfig(level=logging.INFO,
+                    format="%(message)s",
+                    handlers=[logging.FileHandler(filename=f"{_NAME}.log", mode="a"),
+                              logging.StreamHandler()])
+log = logging.getLogger()
+# log.propagate = False
+
+
+def _check_internet(host="8.8.8.8", port=853, timeout=2):
+    """
+    Attempt to check for the firewall by connecting to Google's DNS.
+
+    Args:
+        host (str): A DNS server IP address, defaults to 8.8.8.8
+        port (int): A port number, defaults to 53.
+        timeout (int): A timeout value, defaults to 2.
+
+    Returns:
+        bool: True if DNS ping succeeds.
+    """
+    try:
+        socket.setdefaulttimeout(timeout)
+        socket.socket(socket.AF_INET, socket.SOCK_STREAM).connect((host, port))
+        return True  # noqa: TRY300
+    except socket.error:  # noqa: UP024
+        return False
+
+
+def _pull_puzzle_input(day, seperator, cast=None):
+    """
+    Pull the puzzle data from the AOC website.
+
+    Args:
+        day (int, str): the AoC day puzzle input to fetch or an example puzzle string
+        seperator (str, None): A string separator to pass into str.split when consuming the puzzle data.
+            If None or "" don't try and split the puzzle input.
+        cast (None, type): A Python function often a type cast (int, str, lambda) to be run against each data element.
+
+    Returns:
+        tuple of the puzzle data.
+
+    Raises:
+        Exception: if session file does not exist.
+    """
+    if _OFFLINE:
+        with open(_CODE_PATH + r"\{}\day{}.txt".format(_YEAR, day)) as file_handler:  # noqa: UP032, FURB101, PTH123
+            data_list = file_handler.read().split(seperator)
+    elif isinstance(day, str):  # An example string
+        data_list = day.split(seperator)
+    else:
+        if not path.exists(_CODE_PATH + "/session.txt"):  # noqa: PTH110
+            raise Exception("Using the web browser get the session cookie value\nand put it as a string in {}".format(_CODE_PATH + r"\session.txt"))  # noqa: W605, EM103, TRY002
+        with open(_CODE_PATH + "/session.txt", 'r') as session_file:  # noqa: Q000, UP015, FURB101, PTH123
+            session = session_file.read()
+        # Check to see if behind the firewall.
+        if _check_internet():  # noqa: SIM108
+            proxy_dict = {}
+        else:
+            proxy_dict = {"http": "proxy-dmz.intel.com:911",
+                          "https": "proxy-dmz.intel.com:912"}
+        header = {"Cookie": "session={:s}".format(session.rstrip("\n"))}
+        with requests.Session() as session:
+            resp = session.get("https://adventofcode.com/{}/day/{}/input".format(_YEAR, day), headers = header, proxies = proxy_dict)  # noqa: E251, UP032
+            _ = resp.text.strip("\n")
+            if resp.ok:
+                if seperator in [None, ""]:  # noqa: PLR6201, SIM108
+                    data_list = [resp.text]
+                else:
+                    data_list = resp.text.split(seperator)
+            else:
+                log.info("Warning website error")
+                return ()
+
+    if data_list[-1] == "":  # noqa: PLC1901
+        data_list.pop(-1)
+    if cast is not None:
+        data_list = [cast(x) for x in data_list]
+    return tuple(data_list)
+
+
+# Cache the data in a pickle file.
+def get_input(day, seperator, cast=None, override=False):
+    """
+    Fetch the daily puzzle information.
+
+    If the puzzle data does not exist it attempts to pull it from the website.
+    Caches the puzzle data into a pickle file so that re-runs don't have the performance
+    penalty of fetching from the Advent Of Code website.
+
+    Params:
+        day (int, str): the AoC day puzzle input to fetch or a string of the puzzle example.
+        seperator (str): A string separator to pass into str.split when consuming the puzzle data.
+        cast (type, None): A Python function often a type cast (int, str, lambda) to be run against each data element.
+        override (bool): True to re-download the puzzle input.
+
+    Returns:
+        tuple containing the puzzle data
+    """
+    # if path.exists(_CODE_PATH + r"\{}\input.p".format(_YEAR)):  # noqa: UP032, PTH110, SIM108
+    if path.exists(_CODE_PATH + r"\{}\input.d".format(_YEAR)):  # noqa: UP032, PTH110, SIM108
+        puzzle_dict = dill.load(open(_CODE_PATH + r"\{}\input.d".format(_YEAR), "rb"))  # noqa: UP032, SIM115, PTH123, S301
+        # puzzle_dict = pickle.load(open(_CODE_PATH + r"\{}\input.p".format(_YEAR), "rb"))  # noqa: UP032, SIM115, PTH123, S301
+    else:  # No pickle file, will need to make a new one.
+        puzzle_dict = {}
+
+    puzzle_input = puzzle_dict.get(day)
+
+    if puzzle_input is None or override is True:
+        puzzle_input = _pull_puzzle_input(day, seperator, cast)
+        if isinstance(day, int):  # only save the full puzzle data to the pickle file.
+            puzzle_dict[day] = puzzle_input
+            dill.dump(puzzle_dict, open(_CODE_PATH + r"\{}\input.d".format(_YEAR), "wb"))  # noqa: UP032, SIM115, PTH123, S301
+            # pickle.dump(puzzle_dict, open(_CODE_PATH + r"\{}\input.p".format(_YEAR), "wb"))  # noqa: UP032, SIM115, PTH123, S301
+    return puzzle_input
+
+
+def get_np_input(day, seperator, cast=None, splitter=None, dtype=None, override=False):
+    """
+    Wrap get_input and cast the allow casting the data type too.
+
+    returns a numpy array instead of the tuple array that get_input does.
+
+    Params:
+        day (int, str): the AoC day puzzle input to fetch or a string of the puzzle example.
+        seperator (str): A string separator to pass into str.split when consuming the puzzle data.
+        cast (type, None): A Python function often a type cast (int, str, lambda) to be run against each data element.
+        splitter (function, None): A splitter function to be called on the input data.
+        dtype (str, None): The data type hint for numpy.
+        override (bool): True to re-download the puzzle input.
+
+    Returns:
+        Numpy array
+    """
+    day_input = get_input(day, seperator, cast, override)
+    if splitter is None:
+        return np.array(day_input, dtype=dtype)
+    temp = [splitter(x) for x in day_input]
+    return np.array(temp, dtype=dtype)
+
+
+def print_np(array, seperator=""):
+    """Small script to print a numpy array to the console visually similar to the puzzles in AoC."""
+    if array.dtype == np.dtype("<U1"):
+        for row in array:
+            log.info("".join(row))
+    else:
+        for row in array:
+            log.info(np.array2string(row, separator=seperator, max_line_width=600)[1:-1])
+
+
+class PointObject:
+    """
+    A point object to use with 2D arrays where y/row is the first index and x/column is the second.
+
+    Useful when you want to turn the 2D map into a graph.
+    """
+
+    def __init__(self, y, x, shape=None, empty_shape=".", direction=None):
+        """Set up the initial values."""
+        self.x = x
+        self.y = y
+        self.contains = shape
+        self.is_empty = self.contains == empty_shape
+        self.direction = direction
+        self.up = None
+        self.down = None
+        self.left = None
+        self.right = None
+        self.up_right = None
+        self.up_left = None
+        self.down_right = None
+        self.down_left = None
+
+    def move(self, direction=None, steps=1):
+        """Move the point object."""
+        direction = self.direction if direction is None else direction
+        if direction in {"u", "n", "up", "north"}:
+            self.y -= steps
+        if direction in {"d", "s", "down", "south"}:
+            self.y += steps
+        if direction in {"r", "e", "right", "east"}:
+            self.x += steps
+        if direction in {"l", "w", "left", "west"}:
+            self.x -= steps
+        if direction in {"ur", "ne", "up_right", "north_east"}:
+            self.y -= steps
+            self.x += steps
+        if direction in {"ul", "nw", "up_left", "north_west"}:
+            self.y -= steps
+            self.x -= steps
+        if direction in {"dr", "se", "down_right", "south_east"}:
+            self.y += steps
+            self.x += steps
+        if direction in {"dl", "sw", "down_left", "south_west"}:
+            self.y += steps
+            self.x -= steps
+
+    def position(self):
+        """Return position tuple."""
+        return (self.y, self.x)
+
+    def p(self):
+        """Return position tuple."""
+        return (self.y, self.x)
+
+    def show(self):
+        """Display internal state."""
+        log.info(f"({self.y},{self.x}) {self.contains}")
+        if self.direction:
+            log.info(f"direction: {self.direction}")
+        if self.up:
+            log.info(f"up: ({self.up[0].y}, {self.up[0].x}) {self.up[1]}")
+        if self.down:
+            log.info(f"down: ({self.down[0].y}, {self.down[0].x}) {self.down[1]}")
+        if self.left:
+            log.info(f"left: ({self.left[0].y}, {self.left[0].x}) {self.left[1]}")
+        if self.right:
+            log.info(f"right: ({self.right[0].y}, {self.right[0].x}) {self.right[1]}")
+
+
+# A thing that isn't really a tuple which makes tracking 2D points easier.
+class Coordinate(tuple):  # noqa: SLOT001
+    """
+    Like a tuple but not.
+
+    Used to store 2D position but still allow hashing and (x,y) notation which I like.
+    """
+
+    def __abs__(self):
+        """Return absolute value for each part."""
+        return Coordinate(abs(x) for x in self)
+    def __mul__(self, other):  # noqa: W291, E301
+        """Multiply a scaler with this coordinate."""  # noqa: DOC201
+        return Coordinate(x * other for x in self)
+    def __neg__(self):  # noqa: W291, E301
+        """Turn the coordinate negative."""  # noqa: DOC201
+        return Coordinate(-1 * x for x in self)
+    def __add__(self, other):  # noqa: W291, E301
+        """Add two coordinates or a coordinate and a tuple."""  # noqa: DOC201
+        return Coordinate(x + y for x, y in zip(self, other, strict=True))
+    def __sub__(self, other):  # noqa: W291, E301
+        """Subtract one coordinate from another."""  # noqa: DOC201
+        return Coordinate(x - y for x, y in zip(self, other, strict=True))
+    def __lt__(self, other):  # noqa: W291, E301
+        """Use to test if coordinate in 2D array."""  # noqa: DOC201
+        return all(x < y for x, y in zip(self, other, strict=True))
+    def __le__(self, other):  # noqa: W291, E301
+        """Use to test if coordinate in 2D array."""  # noqa: DOC201
+        return all(x <= y for x, y in zip(self, other, strict=True))
+    def __gt__(self, other):  # noqa: W291, E301
+        """Use to test if coordinate in 2D array."""  # noqa: DOC201
+        return all(x > y for x, y, in zip(self, other, strict=True))
+    def __ge__(self, other):  # noqa: W291, E301
+        """Use to test if coordinate in 2D array."""  # noqa: DOC201
+        return all(x >= y for x, y, in zip(self, other, strict=True))
+    def __setitem__(self, key, value):  # noqa: W291, E301
+        """Ok, look it really isn't a tuple."""  # noqa: DOC201
+        self_list = list(self)
+        self_list[key] = value
+        return Coordinate(tuple(self_list))
+    def manhattan_dist(self, other):  # noqa: W291, E301
+        """Calculate the manhattan distance between this coordinate and another."""  # noqa: DOC201
+        return Coordinate(abs(x - y) for x, y in zip(self, other, strict=True))
+    def euclidean_dist(self, other):  # noqa: W291, E301
+        """Calculate the euclidean distance between this coordinate and anotehr."""  # noqa: DOC201
+        return math.sqrt(sum((x - y)**2 for x, y in zip(self, other, strict=True)))
+
+
+# Dictionary to make walking the 2D maps easier.
+move_dict = {"u": (-1, 0), "n": (-1, 0), "up": (-1, 0), "north": (-1, 0), "^": (-1, 0),
+             "d": (1, 0), "s": (1, 0), "down": (1, 0), "south": (1, 0), "v": (1, 0),
+             "r": (0, 1), "e": (0, 1), "right": (0, 1), "east": (0, 1), ">": (0, 1),
+             "l": (0, -1), "w": (0, -1), "left": (0, -1), "west": (0, -1), "<": (0, -1),
+             "ur": (-1, 1), "ne": (-1, 1), "up-right": (-1, 1), "north-east": (-1, 1),
+             "dr": (1, 1), "se": (1, 1), "down-right": (1, 1), "south-east": (1, 1),
+             "ul": (-1, -1), "nw": (-1, -1), "up-left": (-1, -1), "north-west": (-1, -1),
+             "dl": (1, -1), "sw": (1, -1), "down-left": (1, -1), "south-west": (1, -1)}
+
+_right = {"r": "d", "e": "s", "right": "down", "east": "south",
+          "l": "u", "w": "n", "left": "up", "west": "north",
+          "u": "r", "n": "e", "up": "right", "north": "east",
+          "d": "l", "s": "w", "down": "left", "south": "west"}
+
+_left = {"r": "u", "e": "n", "right": "up", "east": "north",
+         "l": "d", "w": "s", "left": "down", "west": "south",
+          "u": "l", "n": "w", "up": "left", "north": "west",
+          "d": "r", "s": "e", "down": "right", "south": "east"}
+
+_reverse = {"r": "l", "e": "w", "right": "left", "east": "west",
+            "l": "r", "w": "e", "left": "right", "west": "east",
+            "u": "d", "n": "s", "up": "down", "north": "south",
+            "d": "u", "s": "n", "down": "up", "south": "north"}
+
+turn_dict = {"r": _right, "right": _right, "cw": _right, "clockwise": _right,
+             "l": _left, "left": _left, "ccw": _left, "counterclockwise": _left}
+
+
+def dfs(graph, node):  # Example function for DFS
+    """DFS search."""
+    visited = set()
+    if node not in visited:
+        log.info(node)
+        visited.add(node)
+        for neighbor in graph[node]:
+            dfs(graph, neighbor)
+
+
+def bfs(graph, node):  # Example function for BFS
+    """BFS search."""
+    visited = set()
+    queue = [node]
+
+    while queue:          # Creating loop to visit each node
+        this_node = queue.pop(0)
+        log.info(this_node)
+
+    for neighbor in graph[this_node]:
+        if neighbor not in visited:
+            visited.add(neighbor)
+            queue.append(neighbor)
+
+
+# Template
+def day1(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """"""
+    p = get_input(day=day, seperator="\n", cast=None, override=override)
+    # p = get_np_input(day=day, seperator="\n", cast=None, splitter=list, dtype=str, override=override)
+    log.info(p)
+    p1 = p2 = 0
+    # for x in p:
+    #     p1 += x
+    log.info(f"Part 1: {p1}")
+    log.info(f"Part 2: {p2}")
+
+
+# Template
+def dayx(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """"""
+    p = get_input(day=day, seperator="\n", cast=None, override=override)
+    # p = get_np_input(day=day, seperator="\n", cast=None, splitter=list, dtype=str, override=override)
+    log.info(p)
+    p1 = p2 = 0
+    # for x in p:
+    #     p1 += x
+    log.info(f"Part 1: {p1}")
+    log.info(f"Part 2: {p2}")
+
+
+def main(argv=None):
+    """Command line interface."""
+    argparser = ArgumentParser(prog=_NAME)
+    argparser.add_argument("--day", type=int, default=1, help="AoC day to run.")
+    argparser.add_argument("--example", dest="example", action="store_true", default=False,
+                           help="Run the code against the puzzle example.")
+    argparser.add_argument("--override", dest="override", action="store_true", default=False,
+                           help="Override the stored puzzle input data.")
+    argparser.add_argument("--debug", dest="debug", action="store_true", default=False,
+                           help="Set debug logging level.")
+    args, unknown = argparser.parse_known_args(argv)
+    kwargs = {x.removeprefix("--").split("=")[0]: x.split("=")[1] for x in unknown}
+    if args.debug:
+        log.setLevel(logging.DEBUG)
+    if hasattr(sys.modules[__name__], f"day{args.day}"):
+        day = getattr(sys.modules[__name__], f"day{args.day}")
+        day(**vars(args), **kwargs)
+    else:
+        log.info("%s.py does not have a function called day%s", _NAME, args.day)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
