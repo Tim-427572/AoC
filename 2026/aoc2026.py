@@ -10,6 +10,7 @@ Copy the value from the "session" cookie into a text file called "session.txt"
 # import copy
 # import cpmpy as cp
 # import curses  # pip install windows-curses
+import functools
 import inspect
 # import itertools
 import logging
@@ -21,7 +22,7 @@ import sys
 import pathlib
 import socket
 from argparse import ArgumentParser
-# from collections import defaultdict
+from collections import defaultdict
 from os import path
 
 import numpy as np
@@ -32,7 +33,7 @@ import dill
 # Constants
 _NAME = pathlib.Path(__file__).stem
 _CODE_PATH = r"c:\AoC"
-_YEAR = 2025
+_YEAR = 2026
 _OFFLINE = False
 
 # Create and configure logger
@@ -358,21 +359,22 @@ def bfs(graph, node):  # Example function for BFS
             queue.append(neighbor)
 
 
-# Template
 def day1(example=False, override=False, **kwargs):
     """???."""
+    global count_dict
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
-        day = """"""
+        day = """57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76"""
     p = get_input(day=day, seperator="\n", cast=None, override=override)
-    # p = get_np_input(day=day, seperator="\n", cast=None, splitter=list, dtype=str, override=override)
-    log.info(p)
-    p1 = p2 = 0
-    # for x in p:
-    #     p1 += x
-    log.info(f"Part 1: {p1}")
-    log.info(f"Part 2: {p2}")
+    count_dict = defaultdict(int)
+    for x in p:
+        count_dict[int(x)] += 1
+    id_freq = sorted(count_dict, key=count_dict.get, reverse=True)
+    log.debug(count_dict)
+    log.debug(id_freq)
+    log.info(f"Part 1: {math.prod(id_freq[:3])}")
+    log.info(f"Part 2: {math.prod(id_freq[-3:])}")
 
 
 # Template

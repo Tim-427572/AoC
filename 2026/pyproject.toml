@@ -1,7 +1,7 @@
 [project]
 name = "tjburbac"
 version = "0.0.1"
-requires-python = "==3.13.*"
+requires-python = "==3.15.*"
 
 # [[tool.uv.index]]
 # url = "https://intelpypi.intel.com/pythonsv/production"
@@ -11,6 +11,7 @@ requires-python = "==3.13.*"
 linting = ["ruff == 0.15.10"]
 dev = [
 	"dill",
+	"ipython",
 	"networkx",
 	"numpy",
 	"pylint",
@@ -21,7 +22,7 @@ dev = [
 
 [tool.black]
 line-length = 160
-target-version = ['py313']
+target-version = ['py315']
 include = '\.pyi?$'
 
 [tool.pyright]
@@ -60,7 +61,7 @@ disable = [
 
 [tool.ruff]
 # keep these in sync with tool.black
-target-version = "py313"
+target-version = "py315"
 line-length = 160
 preview = true
 # Extend the `pyproject.toml` file in the parent directory.
