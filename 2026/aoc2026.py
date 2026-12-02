@@ -375,7 +375,7 @@ def day1(example=False, override=False, **kwargs):
 
 
 def day2(example=False, override=False, **kwargs):
-    """???."""
+    """Robot color path."""
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
@@ -397,6 +397,33 @@ def day2(example=False, override=False, **kwargs):
         path = nx.shortest_path_length(graph, source=start, target=end)
         distance2 += path if path != 0 else 6
     log.info("Part 1: %d", distance)
+    log.info("Part 2: %d", distance2)
+
+
+def day200(example=False, override=False, **kwargs):
+    """Robot color path."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = "obbvb"
+        day = "roygbv"
+        day = "vvvvvv"
+        day = "groovyyoyo"
+    else:
+        day = 2
+    p = ["r"] +  get_input(day=day, seperator="\n", cast=list, override=override)[0]
+    log.debug(p)
+    # Calculate color pair distances.
+    colors = "roygbv"
+    distance = {x: (colors.index(x[1]) - colors.index(x[0]) - 1) % 6 + 1 for x in itertools.permutations(colors, 2)}
+    distance.update({(x, x): 6 for x in colors})
+    log.debug(distance)
+    pairs = Counter(itertools.pairwise(p))
+    distance1 = sum(distance[x] * y for x, y in pairs.items())
+    p = sorted(p, key="oygbvr".index, reverse=True)
+    pairs = Counter(itertools.pairwise(p))
+    distance2 = sum(distance[x] * y for x, y in pairs.items())
+    log.info("Part 1: %d", distance1)
     log.info("Part 2: %d", distance2)
 
 
