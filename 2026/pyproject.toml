@@ -34,6 +34,9 @@ reportOptionalIterable = "none"
 reportOptionalMemberAccess = "none"
 reportOptionalSubscript = "none"
 reportCallIssue = false
+disable = [
+	"R1732",  # consider-using-with
+]
 
 [tool.pylint]
 max-args = 32
@@ -54,9 +57,11 @@ disable = [
     "W0122",  # eval-used
     "W0212",  # protected-access
     "W0603",  # global-statement
+	"W0611",  # unused-import
     "W0702",  # bare-except
     "W0718",  # broad-exception-caught
     "W0719",  # broad-exception-raised
+	"W1203",  # logging-fstring-interpolation
 ]
 
 [tool.ruff]
@@ -370,7 +375,7 @@ lint.select = [
     "G001",  # logging-string-format
     "G002",  # logging-percent-format
     "G003",  # logging-string-concat
-    "G004",  # logging-f-string
+  # "G004",  # logging-f-string
     "G010",  # logging-warn
     "G101",  # logging-extra-attr-clash
     "G201",  # logging-exc-info
@@ -800,7 +805,7 @@ lint.select = [
     "D420",  # incorrect-section-order - Section "{current}" appears after section "{previous}" but should be before it.
 
     # Pyflakes (F)
-    "F401",  # unused-import
+  # "F401",  # unused-import
     "F402",  # import-shadowed-by-loop-var
     "F403",  # undefined-local-with-import-star
     "F404",  # late-future-import

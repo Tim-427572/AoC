@@ -15,16 +15,16 @@ import inspect
 import itertools
 import logging
 import math
-# import re
+import re
 import sys
-# import time
-import networkx as nx
+import time
 import pathlib
 import socket
 from argparse import ArgumentParser
 from collections import defaultdict, Counter
 from os import path
 
+import networkx as nx
 import numpy as np
 import requests  # type: ignore[import-untyped]
 import dill
@@ -65,27 +65,29 @@ def _check_internet(host="8.8.8.8", port=853, timeout=2):
         return False
 
 
-def _pull_puzzle_input(day, seperator, cast=None):
+def _pull_puzzle_input(day, separator, cast=None):
     """
     Pull the puzzle data from the AOC website.
 
     Args:
         day (int, str): the AoC day puzzle input to fetch or an example puzzle string
-        seperator (str, None): A string separator to pass into str.split when consuming the puzzle data.
-            If None or "" don't try and split the puzzle input.
+        separator (str, None): A string separator to pass into str.split when consuming the puzzle data.
+            None = Don't attempt to split the puzzle input.
+            "" or False = Split puzzle input into characters.
         cast (None, type): A Python function often a type cast (int, str, lambda) to be run against each data element.
 
     Returns:
-        tuple of the puzzle data.
+        tuple of the puzzle data, or the raw puzzle data if separator is None.
 
     Raises:
         Exception: if session file does not exist.
     """
+    data = ""
     if _OFFLINE:
         with open(_CODE_PATH + r"\{}\day{}.txt".format(_YEAR, day)) as file_handler:  # noqa: UP032, FURB101, PTH123
-            data_list = file_handler.read().split(seperator)
+            data = file_handler.read()
     elif isinstance(day, str):  # An example string
-        data_list = day.split(seperator)
+        data = day
     else:
         if not path.exists(_CODE_PATH + "/session.txt"):  # noqa: PTH110
             raise Exception("Using the web browser get the session cookie value\nand put it as a string in {}".format(_CODE_PATH + r"\session.txt"))  # noqa: W605, EM103, TRY002
@@ -102,23 +104,25 @@ def _pull_puzzle_input(day, seperator, cast=None):
             resp = session.get("https://adventofcode.com/{}/day/{}/input".format(_YEAR, day), headers = header, proxies = proxy_dict)  # noqa: E251, UP032
             _ = resp.text.strip("\n")
             if resp.ok:
-                if seperator in [None, ""]:  # noqa: PLR6201, SIM108
-                    data_list = [resp.text]
-                else:
-                    data_list = resp.text.split(seperator)
+                data = resp.text
             else:
                 log.info("Warning website error")
                 return ()
-
-    if data_list[-1] == "":  # noqa: PLC1901
+    if separator is None:
+        data_list = data
+    elif not separator:
+        data_list = list(data.strip("\n"))
+    else:
+        data_list = data.split(separator)
+    if isinstance(data_list, list) and data_list[-1] == "":  # noqa: PLC1901
         data_list.pop(-1)
     if cast is not None:
         data_list = [cast(x) for x in data_list]
-    return tuple(data_list)
+    return data_list if separator is None else tuple(data_list)
 
 
 # Cache the data in a pickle file.
-def get_input(day, seperator, cast=None, override=False):
+def get_input(day, separator, cast=None, override=False):
     """
     Fetch the daily puzzle information.
 
@@ -128,7 +132,9 @@ def get_input(day, seperator, cast=None, override=False):
 
     Params:
         day (int, str): the AoC day puzzle input to fetch or a string of the puzzle example.
-        seperator (str): A string separator to pass into str.split when consuming the puzzle data.
+        separator (str | False | None): A string separator to pass into str.split when consuming the puzzle data.
+            None = Don't attempt to split the puzzle input.
+            False or "" = Split puzzle input into characters.
         cast (type, None): A Python function often a type cast (int, str, lambda) to be run against each data element.
         override (bool): True to re-download the puzzle input.
 
@@ -145,7 +151,7 @@ def get_input(day, seperator, cast=None, override=False):
     puzzle_input = puzzle_dict.get(day)
 
     if puzzle_input is None or override is True:
-        puzzle_input = _pull_puzzle_input(day, seperator, cast)
+        puzzle_input = _pull_puzzle_input(day, separator, cast)
         if isinstance(day, int):  # only save the full puzzle data to the pickle file.
             puzzle_dict[day] = puzzle_input
             dill.dump(puzzle_dict, open(_CODE_PATH + r"\{}\input.d".format(_YEAR), "wb"))  # noqa: UP032, SIM115, PTH123, S301
@@ -153,15 +159,15 @@ def get_input(day, seperator, cast=None, override=False):
     return puzzle_input
 
 
-def get_np_input(day, seperator, cast=None, splitter=None, dtype=None, override=False):
+def get_np_input(day, separator, cast=None, splitter=None, dtype=None, override=False):
     """
     Wrap get_input and cast the allow casting the data type too.
 
-    returns a numpy array instead of the tuple array that get_input does.
+    This function returns a numpy array instead of the tuple array that get_input does.
 
     Params:
         day (int, str): the AoC day puzzle input to fetch or a string of the puzzle example.
-        seperator (str): A string separator to pass into str.split when consuming the puzzle data.
+        separator (str): A string separator to pass into str.split when consuming the puzzle data.
         cast (type, None): A Python function often a type cast (int, str, lambda) to be run against each data element.
         splitter (function, None): A splitter function to be called on the input data.
         dtype (str, None): The data type hint for numpy.
@@ -170,21 +176,21 @@ def get_np_input(day, seperator, cast=None, splitter=None, dtype=None, override=
     Returns:
         Numpy array
     """
-    day_input = get_input(day, seperator, cast, override)
+    day_input = get_input(day, separator, cast, override)
     if splitter is None:
         return np.array(day_input, dtype=dtype)
     temp = [splitter(x) for x in day_input]
     return np.array(temp, dtype=dtype)
 
 
-def print_np(array, seperator=""):
+def print_np(array, separator=""):
     """Small script to print a numpy array to the console visually similar to the puzzles in AoC."""
     if array.dtype == np.dtype("<U1"):
         for row in array:
             log.info("".join(row))
     else:
         for row in array:
-            log.info(np.array2string(row, separator=seperator, max_line_width=600)[1:-1])
+            log.info(np.array2string(row, separator=separator, max_line_width=600)[1:-1])
 
 
 class PointObject:
@@ -346,6 +352,7 @@ def dfs(graph, node):  # Example function for DFS
 
 def bfs(graph, node):  # Example function for BFS
     """BFS search."""
+    this_node = None
     visited = set()
     queue = [node]
 
@@ -365,7 +372,7 @@ def day1(example=False, override=False, **kwargs):
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
         day = """57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76"""
-    p = get_input(day=day, seperator="\n", cast=None, override=override)
+    p = get_input(day=day, separator="\n", cast=None, override=override)
     count_dict = Counter(p)
     id_freq = sorted(count_dict, key=count_dict.get, reverse=True)
     log.debug(count_dict)
@@ -381,26 +388,26 @@ def day2(example=False, override=False, **kwargs):
     if example:
         day = """roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv"""
         day = "groovyyoyo"
-    p = get_input(day=day, seperator="\n", cast=None, override=override)[0]
+    p = ("r", *get_input(day=day, separator="", cast=None, override=override))  # pyright: ignore[reportOperatorIssue]
 
     log.debug(p)
     graph = nx.DiGraph()
     for first, second in itertools.pairwise("roygbvr"):
         graph.add_edge(first, second)
     distance = 0
-    for start, end in itertools.pairwise("r" + p):
-        path = nx.shortest_path_length(graph, source=start, target=end)
-        distance += path if path != 0 else 6
+    for start, end in itertools.pairwise(p):
+        length = nx.shortest_path_length(graph, source=start, target=end)
+        distance += length if length != 0 else 6
     p = sorted(p, key="oygbvr".index, reverse=True)
     distance2 = 0
-    for start, end in itertools.pairwise(["r"] + p):
-        path = nx.shortest_path_length(graph, source=start, target=end)
-        distance2 += path if path != 0 else 6
+    for start, end in itertools.pairwise(p):
+        length = nx.shortest_path_length(graph, source=start, target=end)
+        distance2 += length if length != 0 else 6
     log.info("Part 1: %d", distance)
     log.info("Part 2: %d", distance2)
 
 
-def day200(example=False, override=False, **kwargs):
+def day102(example=False, override=False, **kwargs):
     """Robot color path."""
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
@@ -411,7 +418,7 @@ def day200(example=False, override=False, **kwargs):
         day = "groovyyoyo"
     else:
         day = 2
-    p = ["r"] +  get_input(day=day, seperator="\n", cast=list, override=override)[0]
+    p = ("r", *get_input(day=day, separator="", cast=None, override=override))  # pyright: ignore[reportOperatorIssue]
     log.debug(p)
     # Calculate color pair distances.
     colors = "roygbv"
@@ -434,14 +441,14 @@ def dayx(example=False, override=False, **kwargs):
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
         day = """"""
-    p = get_input(day=day, seperator="\n", cast=None, override=override)
-    # p = get_np_input(day=day, seperator="\n", cast=None, splitter=list, dtype=str, override=override)
+    p = get_input(day=day, separator="\n", cast=None, override=override)
+    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
     log.info(p)
     p1 = p2 = 0
     # for x in p:
     #     p1 += x
-    log.info("Part 1: ", p1)
-    log.info("Part 2: ", p2)
+    log.info("Part 1: %s", p1)
+    log.info("Part 2: %s", p2)
 
 
 def main(argv=None):
