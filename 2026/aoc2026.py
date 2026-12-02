@@ -12,17 +12,17 @@ Copy the value from the "session" cookie into a text file called "session.txt"
 # import curses  # pip install windows-curses
 import functools
 import inspect
-# import itertools
+import itertools
 import logging
 import math
 # import re
 import sys
 # import time
-# import networkx as nx
+import networkx as nx
 import pathlib
 import socket
 from argparse import ArgumentParser
-from collections import defaultdict
+from collections import defaultdict, Counter
 from os import path
 
 import numpy as np
@@ -360,21 +360,44 @@ def bfs(graph, node):  # Example function for BFS
 
 
 def day1(example=False, override=False, **kwargs):
-    """???."""
-    global count_dict
+    """Container ID sort."""
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
         day = """57\n57\n55\n57\n76\n78\n57\n45\n43\n78\n43\n76\n43\n78\n57\n45\n57\n76\n43\n43\n76"""
     p = get_input(day=day, seperator="\n", cast=None, override=override)
-    count_dict = defaultdict(int)
-    for x in p:
-        count_dict[int(x)] += 1
+    count_dict = Counter(p)
     id_freq = sorted(count_dict, key=count_dict.get, reverse=True)
     log.debug(count_dict)
     log.debug(id_freq)
-    log.info(f"Part 1: {math.prod(id_freq[:3])}")
-    log.info(f"Part 2: {math.prod(id_freq[-3:])}")
+    log.info("Part 1: %d", math.prod(map(int, id_freq[:3])))
+    log.info("Part 2: %d", math.prod(map(int, id_freq[-3:])))
+
+
+def day2(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv"""
+        day = "groovyyoyo"
+    p = get_input(day=day, seperator="\n", cast=None, override=override)[0]
+
+    log.debug(p)
+    graph = nx.DiGraph()
+    for first, second in itertools.pairwise("roygbvr"):
+        graph.add_edge(first, second)
+    distance = 0
+    for start, end in itertools.pairwise("r" + p):
+        path = nx.shortest_path_length(graph, source=start, target=end)
+        distance += path if path != 0 else 6
+    p = sorted(p, key="oygbvr".index, reverse=True)
+    distance2 = 0
+    for start, end in itertools.pairwise(["r"] + p):
+        path = nx.shortest_path_length(graph, source=start, target=end)
+        distance2 += path if path != 0 else 6
+    log.info("Part 1: %d", distance)
+    log.info("Part 2: %d", distance2)
 
 
 # Template
@@ -390,8 +413,8 @@ def dayx(example=False, override=False, **kwargs):
     p1 = p2 = 0
     # for x in p:
     #     p1 += x
-    log.info(f"Part 1: {p1}")
-    log.info(f"Part 2: {p2}")
+    log.info("Part 1: ", p1)
+    log.info("Part 2: ", p2)
 
 
 def main(argv=None):

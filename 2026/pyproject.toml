@@ -10,15 +10,15 @@ requires-python = "==3.15.*"
 [dependency-groups]
 linting = ["ruff == 0.15.10"]
 dev = [
-	"dill",
-	"ipython",
-	"networkx",
-	"numpy",
-	"pylint",
+    "dill",
+    "ipython",
+    "networkx",
+    "numpy",
+    "pylint",
     "PyYAML",
-	"Requests",
-	"Shapely",
-	]
+    "Requests",
+    "Shapely",
+    ]
 
 [tool.black]
 line-length = 160
@@ -54,7 +54,7 @@ disable = [
     "W0122",  # eval-used
     "W0212",  # protected-access
     "W0603",  # global-statement
-	"W0702",  # bare-except
+    "W0702",  # bare-except
     "W0718",  # broad-exception-caught
     "W0719",  # broad-exception-raised
 ]
