@@ -465,20 +465,95 @@ def day3(example=False, override=False, **kwargs):
     log.info("Part 2: %s", p2)
 
 
-def day4(example=False, override=False, **kwargs):
-    """???."""
+def day4_brute(example=False, override=False, **kwargs):
+    """
+    Barcode madness.
+
+    This did not work at all on part 2, even the example gets too slow.
+    """
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
-        day = """"""
+        day = """rro??\n?g ?g???\n??r?????\n??g?\n??\nyy?v?o ???v b?g??\n?y??v?or ????r?o ??\n?????\n?r??v?r"""
     p = get_input(day=day, separator="\n", cast=None, override=override)
-    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
-    log.info(p)
     p1 = p2 = 0
-    # for x in p:
-    #     p1 += x
+    match = False
+    if kwargs.get("part") == "2":
+        p = ["".join(p)]
+    for barcode in p:
+        colors = set(barcode)
+        colors.discard("?")
+        if not colors or len(colors) == 1:
+            log.info("%s 1", barcode)
+            p1 += 1
+            continue
+        if len(colors) == len(barcode):
+            log.info("%s %d", barcode, len(colors))
+            p1 += len(colors)
+            continue
+        for size in range(len(colors), len(barcode) + 1):
+            log.info(size)
+            for instruction in itertools.product(colors, repeat=size):
+                log.debug(instruction)
+                test = instruction * ((len(barcode) // size) + 1)
+                match = False
+                for i, x in enumerate(barcode):
+                    if x != "?" and x != test[i]:
+                        break
+                else:
+                    match = True
+                if match:
+                    log.info("%s %s %d", barcode, "".join(instruction), size)
+                    # _ = input()
+                    p1 += size
+                    break
+            if match:
+                break
+        else:
+            log.info("%s problem", barcode)
+            _ = input()
     log.info("Part 1: %s", p1)
     log.info("Part 2: %s", p2)
+
+
+def day4(example=False, override=False, **kwargs):
+    """Barcode madness."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    part_2 = kwargs.get("part") == "2"
+    if example:
+        day = """rgbrgbrgbr\n?rv\no??v???y\n??bg?v??\n??b?????\n???"""
+        if part_2:
+            day = """rro??\n?g\n?g???\n??r?????\n??g?\n??\nyy?v?o\n???v\nb?g??\n?y??v?or\n????r?o\n??\n?????\n?r??v?r"""
+    puzzle = get_input(day=day, separator="\n", cast=None, override=override)
+    answer = 0
+    if part_2:
+        puzzle = ["".join(puzzle)]
+    for barcode in puzzle:
+        colors = set(barcode)
+        # Special case some part 1 patterns.
+        if len(colors) == 1 or (len(colors) == 2 and "?" in colors):
+            log.debug("%s size 1", barcode)
+            answer += 1
+            continue
+        colors.discard("?")
+        for size in range(len(colors), len(barcode) + 1):
+            barcode_array = np.array(list(barcode))
+            if part_2 and size % 100 == 0:
+                log.info("Testing size = %d", size)
+            pad = (size - len(barcode) % size) % size
+            barcode_array = np.pad(barcode_array, (0, pad), mode="constant", constant_values="?")
+            barcode_array = np.reshape(barcode_array, (-1, size))
+            # Check each column and make sure we only have one color and ? in it.
+            for column in barcode_array.T:
+                column_colors = set(column)
+                column_colors.discard("?")
+                if len(column_colors) > 1:
+                    break
+            else:
+                answer += size
+                break
+    log.info("Part %d: %s", 2 if part_2 else 1, answer)
 
 
 # Template
