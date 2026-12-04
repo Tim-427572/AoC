@@ -434,69 +434,13 @@ def day102(example=False, override=False, **kwargs):
     log.info("Part 2: %d", distance2)
 
 
-def day3s(example=False, override=False, **kwargs):
-    """???."""
-    _ = kwargs
-    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
-    if example:
-        day = """#######\n#######\n#######\n#######\n#######\n#######\n#######"""
-    p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
-    to_int_dict = {".": 0, "#": 1}
-    trees = np.argwhere(p == "#").tolist()
-    found = []
-    p1 = p2 = 0
-    for tree in trees:
-        for other_tree in trees:
-            if tree == other_tree:
-                continue
-            if tree[0] != other_tree[0]:
-                continue
-            d = other_tree[1] - tree[1]
-            if d < 0:
-                continue
-            down = [tree[0] + d, tree[1]]
-            diag = [tree[0] + d, tree[1] + d]
-            if down in trees and diag in trees:
-                square = set(map(tuple, [tree, other_tree, down, diag]))
-                if square not in found:
-                    found.append(square)
-    log.info("Part 1: %s", p1)
-    print(len(list(itertools.combinations(trees, 4))))
-    for s in itertools.combinations(trees, 4):  # This right here is pretty dumb....
-        square = set(map(tuple, s))
-        if square in found:
-            continue
-        dd = set()
-        for a in s:
-            tt = list()
-            for b in s:
-                if a == b:
-                    continue
-                m = abs(a[0]-b[0]) + abs(a[1]-b[1])
-                tt.append(m)
-            dd.add(tuple(tt))
-        if len(dd) == 1:
-            found.append(square)
-            p2 += 1
-            continue
-        if all([x.count(max(x)) == 1 for x in dd]) and \
-           all([x.count(min(x)) == 2 for x in dd]) and \
-           len(set([sum(x) for x in dd])) == 1:
-                # print("square?", square, dd)
-                found.append(square)
-                p2 += 1
-                continue
-    log.info("Part 2: %s", p1+p2)
-
-
 def day3(example=False, override=False, **kwargs):
-    """Stupid trees."""
+    """Stupid trees, what even is a square."""
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
         day = """#######\n#######\n#######\n#######\n#######\n#######\n#######"""
     p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
-    to_int_dict = {".": 0, "#": 1}
     trees = np.argwhere(p == "#").tolist()
     found = []
     p1 = p2 = 0
@@ -517,6 +461,22 @@ def day3(example=False, override=False, **kwargs):
                     if dx == 0 or dy == 0:
                         p1 += 1
                     found.append(square)
+    log.info("Part 1: %s", p1)
+    log.info("Part 2: %s", p2)
+
+
+def day4(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """"""
+    p = get_input(day=day, separator="\n", cast=None, override=override)
+    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
+    log.info(p)
+    p1 = p2 = 0
+    # for x in p:
+    #     p1 += x
     log.info("Part 1: %s", p1)
     log.info("Part 2: %s", p2)
 
