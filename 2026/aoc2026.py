@@ -530,6 +530,7 @@ def day4(example=False, override=False, **kwargs):
     if part_2:
         puzzle = ["".join(puzzle)]
     for barcode in puzzle:
+        log.debug(barcode)
         colors = set(barcode)
         # Special case some part 1 patterns.
         if len(colors) == 1 or (len(colors) == 2 and "?" in colors):
@@ -546,9 +547,9 @@ def day4(example=False, override=False, **kwargs):
             barcode_array = np.reshape(barcode_array, (-1, size))
             # Check each column and make sure we only have one color and ? in it.
             for column in barcode_array.T:
-                column_colors = set(column)
-                column_colors.discard("?")
-                if len(column_colors) > 1:
+                unique = np.unique(column).size
+                log.debug("%s %s %d %s", size, column, unique, "?" in column)
+                if unique > 2 or (unique == 2 and "?" not in column):
                     break
             else:
                 answer += size
