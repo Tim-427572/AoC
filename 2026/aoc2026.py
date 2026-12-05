@@ -32,8 +32,9 @@ import dill
 
 # Constants
 _NAME = pathlib.Path(__file__).stem
-_CODE_PATH = r"c:\AoC"
-_YEAR = 2026
+_CODE_PATH = pathlib.Path.home().joinpath(r"AoC")
+
+_YEAR = "2026"
 _OFFLINE = False
 
 # Create and configure logger
@@ -84,14 +85,14 @@ def _pull_puzzle_input(day, separator, cast=None):
     """
     data = ""
     if _OFFLINE:
-        with open(_CODE_PATH + r"\{}\day{}.txt".format(_YEAR, day)) as file_handler:  # noqa: UP032, FURB101, PTH123
+        with open(_CODE_PATH.joinpath(f"{_YEAR}").joinpath(f"day{day}.txt")) as file_handler:  # noqa: UP032, FURB101, PTH123
             data = file_handler.read()
     elif isinstance(day, str):  # An example string
         data = day
     else:
-        if not path.exists(_CODE_PATH + "/session.txt"):  # noqa: PTH110
+        if not path.exists(_CODE_PATH.joinpath("session.txt")):  # noqa: PTH110
             raise Exception("Using the web browser get the session cookie value\nand put it as a string in {}".format(_CODE_PATH + r"\session.txt"))  # noqa: W605, EM103, TRY002
-        with open(_CODE_PATH + "/session.txt", 'r') as session_file:  # noqa: Q000, UP015, FURB101, PTH123
+        with open(_CODE_PATH.joinpath("session.txt"), 'r') as session_file:  # noqa: Q000, UP015, FURB101, PTH123
             session = session_file.read()
         # Check to see if behind the firewall.
         if _check_internet():  # noqa: SIM108
@@ -142,8 +143,8 @@ def get_input(day, separator, cast=None, override=False):
         tuple containing the puzzle data
     """
     # if path.exists(_CODE_PATH + r"\{}\input.p".format(_YEAR)):  # noqa: UP032, PTH110, SIM108
-    if path.exists(_CODE_PATH + r"\{}\input.d".format(_YEAR)):  # noqa: UP032, PTH110, SIM108
-        puzzle_dict = dill.load(open(_CODE_PATH + r"\{}\input.d".format(_YEAR), "rb"))  # noqa: UP032, SIM115, PTH123, S301
+    if path.exists(_CODE_PATH.joinpath(_YEAR).joinpath("input.d")):  # noqa: UP032, PTH110, SIM108
+        puzzle_dict = dill.load(open(_CODE_PATH.joinpath(_YEAR).joinpath("input.d"), "rb"))  # noqa: UP032, SIM115, PTH123, S301
         # puzzle_dict = pickle.load(open(_CODE_PATH + r"\{}\input.p".format(_YEAR), "rb"))  # noqa: UP032, SIM115, PTH123, S301
     else:  # No pickle file, will need to make a new one.
         puzzle_dict = {}
@@ -154,7 +155,7 @@ def get_input(day, separator, cast=None, override=False):
         puzzle_input = _pull_puzzle_input(day, separator, cast)
         if isinstance(day, int):  # only save the full puzzle data to the pickle file.
             puzzle_dict[day] = puzzle_input
-            dill.dump(puzzle_dict, open(_CODE_PATH + r"\{}\input.d".format(_YEAR), "wb"))  # noqa: UP032, SIM115, PTH123, S301
+            dill.dump(puzzle_dict, open(_CODE_PATH.joinpath(_YEAR).joinpath("input.d"), "wb"))  # noqa: UP032, SIM115, PTH123, S301
             # pickle.dump(puzzle_dict, open(_CODE_PATH + r"\{}\input.p".format(_YEAR), "wb"))  # noqa: UP032, SIM115, PTH123, S301
     return puzzle_input
 
@@ -555,6 +556,87 @@ def day4(example=False, override=False, **kwargs):
                 answer += size
                 break
     log.info("Part %d: %s", 2 if part_2 else 1, answer)
+
+
+def day5o(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """[9] [*9] [/2] [1->9] [oct] [bksp]"""
+    p = get_input(day=day, separator=" ", cast=lambda x: x.rstrip("\n").lstrip("[").rstrip("]"), override=override)
+    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
+    log.info(p)
+    p1 = p2 = 0
+    ans_set = set()
+    for x in itertools.product(p, repeat=3):
+        value = 0
+        print(x)
+        for y in x:
+            if "\n" in y:
+                y = y[:-2]
+                print(y)
+            if "*" in y:
+                value *= int(y.lstrip("*"))
+            elif "/" in y:
+                value //= int(y.lstrip("/"))
+            elif "->" in y:
+                a, b = y.split("->")
+                value = int(str(value).replace(a, b))
+            elif y == "oct":
+                value = int(oct(value)[2:])
+            elif y == "bksp":
+                s = str(value)[:-1]
+                value = int(s) if s else 0
+            else:
+                value = int(str(value) + y)
+        if value:
+            print(x, value)
+        ans_set.add(value)
+    # for x in p:
+    #     p1 += x
+    log.info("Part 1: %s", sum(ans_set))
+    log.info("Part 2: %s", p2)
+
+
+def day5(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """[9] [*9] [/2] [1->9] [oct] [bksp]"""
+    p = get_input(day=day, separator=" ", cast=lambda x: x.rstrip("\n").lstrip("[").rstrip("]"), override=override)
+    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
+    log.info(p)
+    p1 = p2 = 0
+    ans_set = set()
+    size = 1
+    while True:
+        for x in itertools.product(p, repeat=size):
+            value = 0
+            for y in x:
+                if "*" in y:
+                    n = value * int(y.lstrip("*"))
+                elif "/" in y:
+                    n = value // int(y.lstrip("/"))
+                elif "->" in y:
+                    a, b = y.split("->")
+                    n = int(str(value).replace(a, b))
+                elif y == "oct":
+                    n = int(oct(value)[2:])
+                elif y == "bksp":
+                    s = str(value)[:-1]
+                    n = int(s) if s else 0
+                else:
+                    n = int(str(value) + y)
+                if len(str(n)) < 5:
+                    value = n
+            ans_set.add(value)
+            # if value:
+            #     print(x, value)
+        print("size: ", size)
+        print(sum(ans_set))
+        size += 1
 
 
 # Template
