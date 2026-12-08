@@ -24,6 +24,7 @@ from collections import defaultdict, Counter
 from os import path
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import networkx as nx
 import numpy as np
 import requests  # type: ignore[import-untyped]
@@ -620,6 +621,161 @@ def day5(example=False, override=False, **kwargs):
             break
         values.update(new)
     log.info("Part 2: %d", sum(values))
+
+
+def day7(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """A is at 10606,13707
+B is +17,-161 from A
+C is -91,+60 from D
+E is at 10379,13888
+G is +0,-0 from H
+SHOVEL is between F and C
+F is at 9960,13817
+D is between E and B"""
+    p = get_input(day=day, separator="\n", cast=None, override=override)
+    known_loc = {}
+    unknown_rules = set()
+    for l in p:
+        name = l.split(" ")[0]
+        if "at" in l:
+            x, y = map(int, l.split(" ")[3].split(","))
+            known_loc[name] = Coordinate([x, y])
+        else:
+            unknown_rules.add(l)
+    # Alias nodes
+    aliases = []
+    for rule in [x.split(" ") for x in unknown_rules]:
+        if "between" in rule:
+            points = {rule[3], rule[0], rule[5]}
+            for other_rule in [x.split(" ") for x in unknown_rules]:
+                if other_rule == rule:
+                    continue
+                if "between" in other_rule:
+                    other_points = {other_rule[3], other_rule[0], other_rule[5]}
+                    if len(points.difference(other_points)) == 1:
+                        point = points.difference(other_points).pop()
+                        other_point = other_points.difference(points).pop()
+                        aliases.append(f"{point} is +0,-0 from {other_point}")
+                        # log.info(rule)
+                        # log.info(other_rule)
+                        # log.info(aliases)
+                        # _ = input()
+    unknown_rules.update(aliases)
+
+            
+    # log.debug(known_loc)
+    # log.debug(unknown_loc)
+    try:
+        while "X" not in known_loc:
+        # while "SHOVEL" not in known_loc and "X" not in known_loc:
+            to_remove = set()
+            for rule in [x.split(" ") for x in unknown_rules]:
+                # if "QSDKK" in rule and "PST" in rule:
+                #     breakpoint()
+                # log.debug(rule)
+                if "from" in rule:
+                    first = rule[0]
+                    second = rule[-1]
+                    # log.debug("%s %s", first, second)
+                    if second in known_loc:
+                        x, y = map(int, rule[2].split(","))
+                        known_loc[first] = known_loc[second] + (x, y)
+                        to_remove.add(" ".join(rule))
+                    elif first in known_loc:
+                        x, y = map(int, rule[2].split(","))
+                        known_loc[second] = known_loc[first] - (x, y)
+                        to_remove.add(" ".join(rule))
+                    # if other not in known_loc and other not in unknown_loc:
+                    #     to_remove.add(l)
+                if "between" in rule:
+                    left = rule[3]
+                    middle = rule[0]
+                    right = rule[5]
+                    if left in known_loc and right in known_loc:
+                        known_loc[middle] = ((known_loc[left] - known_loc[right])*0.5) + known_loc[right]
+                        to_remove.add(" ".join(rule))
+                    elif middle in known_loc and left in known_loc:
+                        known_loc[right] = ((known_loc[middle] - known_loc[left])*0.5) + known_loc[middle]
+                        to_remove.add(" ".join(rule))
+                    elif middle in known_loc and right in known_loc:
+                        known_loc[left] = ((known_loc[middle] - known_loc[right])*0.5) + known_loc[middle]
+                        to_remove.add(" ".join(rule))
+                    # if a not in known_loc and a not in unknown_loc:
+                    #     to_remove.add(l)
+                    # if b not in known_loc and b not in unknown_loc:
+                    #     to_remove.add(l)
+        unknown_rules = unknown_rules.difference(to_remove)
+        log.debug("Remove %s", to_remove)
+        log.debug("")
+        log.debug("Known %s", sorted(known_loc.keys()))
+        log.debug("")
+        log.debug(unknown_rules)
+    except KeyboardInterrupt:
+        log.info("stop")
+    g = nx.DiGraph()
+    for rule in [x.split(" ") for x in unknown_rules]:
+        if "from" in rule:
+            first = rule[0]
+            second = rule[-1]
+            g.add_edge(first, second)
+            g.add_edge(second, first)
+        if "between" in rule:
+            left = rule[3]
+            middle = rule[0]
+            right = rule[5]
+            g.add_edge(left, middle)
+            g.add_edge(right, middle)
+    color_map = []
+    for node in g:
+        if node in {"X", "PST"}:
+            color_map.append("red")
+        elif node in known_loc:
+            color_map.append("green")
+        else:
+            color_map.append("blue")
+    pos = nx.spring_layout(g, k=2, scale=5.0, seed=42)
+    nx.draw(g, pos, with_labels=True, node_color=color_map)
+    plt.show()
+        # _ = input()
+    log.info("Shovel: %d,%d", *known_loc["SHOVEL"]) 
+    log.info("X: %d,%d", *known_loc.get("X", (0,0))) 
+    #     for l in loc:
+
+
+def day8(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """Seed: abcde
+Password start: 60
+Password length: 8
+"""
+    p = get_input(day=day, separator="\n", cast=None, override=override)
+    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
+    log.info(p)
+    p1 = p2 = 0
+    seed = p[0].split(" ")[1]
+    start = int(p[1].split(" ")[2])
+    start += 100000000000000
+    length = int(p[2].split(" ")[2])
+    step = 1
+    password = " " + seed
+    i = 1
+    while len(password) < start + length:
+        password += "".join(reversed(password[i:i+i]))
+        log.debug("%s %s", i, password)
+        # _ = input()
+        i += 1
+    log.info(password[start:start+length])
+    # for x in p:
+    #     p1 += x
+    log.info("Part 1: %s", p1)
+    log.info("Part 2: %s", p2)
 
 
 # Template

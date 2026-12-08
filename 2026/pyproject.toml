@@ -12,12 +12,14 @@ linting = ["ruff == 0.15.10"]
 dev = [
     "dill",
     "ipython",
+	"matplotlib",
     "networkx",
     "numpy",
     "pylint",
     "PyYAML",
     "Requests",
     "Shapely",
+	"scipy",
     ]
 
 [tool.black]
