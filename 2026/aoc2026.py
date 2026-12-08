@@ -638,14 +638,18 @@ F is at 9960,13817
 D is between E and B"""
     p = get_input(day=day, separator="\n", cast=None, override=override)
     known_loc = {}
-    unknown_rules = set()
-    for l in p:
-        name = l.split(" ")[0]
-        if "at" in l:
-            x, y = map(int, l.split(" ")[3].split(","))
-            known_loc[name] = Coordinate([x, y])
-        else:
-            unknown_rules.add(l)
+    from_rules = {}
+    between_rules = {}
+    for rule in [x.split(" ") for x in p]:
+        if "at" in rule:
+            x, y = map(int, rule[3].split(","))
+            known_loc[rule[0]] = Coordinate([x, y])
+        elif "from" in rule:
+            dist = Coordinate(tuple(map(int, rule[2].split(","))))
+            from_rule[rule[0]] = (rule[-1], dist)
+            from_rule[rule[-1]] = (rule[0], dist * -1)
+        elif "betwen" in rule:
+            
     # Alias nodes
     aliases = []
     for rule in [x.split(" ") for x in unknown_rules]:
@@ -660,6 +664,7 @@ D is between E and B"""
                         point = points.difference(other_points).pop()
                         other_point = other_points.difference(points).pop()
                         aliases.append(f"{point} is +0,-0 from {other_point}")
+                        aliases.append(f"{other_point} is +0,-0 from {point}")
                         # log.info(rule)
                         # log.info(other_rule)
                         # log.info(aliases)
@@ -708,7 +713,7 @@ D is between E and B"""
                     #     to_remove.add(l)
                     # if b not in known_loc and b not in unknown_loc:
                     #     to_remove.add(l)
-        unknown_rules = unknown_rules.difference(to_remove)
+        # unknown_rules = unknown_rules.difference(to_remove)
         log.debug("Remove %s", to_remove)
         log.debug("")
         log.debug("Known %s", sorted(known_loc.keys()))
