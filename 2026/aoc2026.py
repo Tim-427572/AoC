@@ -18,11 +18,11 @@ import math
 import re
 import sys
 import time
-import pathlib
 import socket
 from argparse import ArgumentParser
 from collections import defaultdict, Counter
 from os import path
+from pathlib import Path
 
 import networkx as nx
 import numpy as np
@@ -31,10 +31,9 @@ import dill
 # from shapely import geometry
 
 # Constants
-_NAME = pathlib.Path(__file__).stem
-_CODE_PATH = pathlib.Path.home().joinpath(r"AoC")
+_NAME = Path(__file__).stem
+_CODE_PATH = Path(__file__).parent
 
-_YEAR = "2026"
 _OFFLINE = False
 
 # Create and configure logger
@@ -85,14 +84,15 @@ def _pull_puzzle_input(day, separator, cast=None):
     """
     data = ""
     if _OFFLINE:
-        with open(_CODE_PATH.joinpath(f"{_YEAR}").joinpath(f"day{day}.txt")) as file_handler:  # noqa: UP032, FURB101, PTH123
+        with Path.open(_CODE_PATH.joinpath(f"day{day}.txt")) as file_handler:
             data = file_handler.read()
     elif isinstance(day, str):  # An example string
         data = day
     else:
-        if not path.exists(_CODE_PATH.joinpath("session.txt")):  # noqa: PTH110
-            raise Exception("Using the web browser get the session cookie value\nand put it as a string in {}".format(_CODE_PATH + r"\session.txt"))  # noqa: W605, EM103, TRY002
-        with open(_CODE_PATH.joinpath("session.txt"), 'r') as session_file:  # noqa: Q000, UP015, FURB101, PTH123
+        if not path.exists(_CODE_PATH.parent.joinpath("session.txt")):  # noqa: PTH110
+            err_str = f"Using the web browser get the session cookie value\nand put it as a string in {_CODE_PATH.parent}\\session.txt"
+            raise Exception(err_str)  # noqa: W605, EM103, TRY002
+        with Path.open(_CODE_PATH.parent.joinpath("session.txt"), "r") as session_file:
             session = session_file.read()
         # Check to see if behind the firewall.
         if _check_internet():  # noqa: SIM108
@@ -102,7 +102,7 @@ def _pull_puzzle_input(day, separator, cast=None):
                           "https": "proxy-dmz.intel.com:912"}
         header = {"Cookie": "session={:s}".format(session.rstrip("\n"))}
         with requests.Session() as session:
-            resp = session.get("https://adventofcode.com/{}/day/{}/input".format(_YEAR, day), headers = header, proxies = proxy_dict)  # noqa: E251, UP032
+            resp = session.get("https://adventofcode.com/{}/day/{}/input".format(_CODE_PATH.stem, day), headers = header, proxies = proxy_dict)  # noqa: E251, UP032
             _ = resp.text.strip("\n")
             if resp.ok:
                 data = resp.text
@@ -142,11 +142,10 @@ def get_input(day, separator, cast=None, override=False):
     Returns:
         tuple containing the puzzle data
     """
-    # if path.exists(_CODE_PATH + r"\{}\input.p".format(_YEAR)):  # noqa: UP032, PTH110, SIM108
-    if path.exists(_CODE_PATH.joinpath(_YEAR).joinpath("input.d")):  # noqa: UP032, PTH110, SIM108
-        puzzle_dict = dill.load(open(_CODE_PATH.joinpath(_YEAR).joinpath("input.d"), "rb"))  # noqa: UP032, SIM115, PTH123, S301
-        # puzzle_dict = pickle.load(open(_CODE_PATH + r"\{}\input.p".format(_YEAR), "rb"))  # noqa: UP032, SIM115, PTH123, S301
-    else:  # No pickle file, will need to make a new one.
+    if path.exists(_CODE_PATH.joinpath("input.d")):  # noqa: UP032, PTH110, SIM108
+        with Path.open(_CODE_PATH.joinpath("input.d"), "rb") as input_file:
+            puzzle_dict = dill.load(input_file)
+    else:  # No dill pickle file, will need to make a new one.
         puzzle_dict = {}
 
     puzzle_input = puzzle_dict.get(day)
@@ -155,8 +154,8 @@ def get_input(day, separator, cast=None, override=False):
         puzzle_input = _pull_puzzle_input(day, separator, cast)
         if isinstance(day, int):  # only save the full puzzle data to the pickle file.
             puzzle_dict[day] = puzzle_input
-            dill.dump(puzzle_dict, open(_CODE_PATH.joinpath(_YEAR).joinpath("input.d"), "wb"))  # noqa: UP032, SIM115, PTH123, S301
-            # pickle.dump(puzzle_dict, open(_CODE_PATH + r"\{}\input.p".format(_YEAR), "wb"))  # noqa: UP032, SIM115, PTH123, S301
+            with Path.open(_CODE_PATH.joinpath("input.d"), "wb") as input_file:
+                dill.dump(puzzle_dict, input_file)
     return puzzle_input
 
 
@@ -558,85 +557,69 @@ def day4(example=False, override=False, **kwargs):
     log.info("Part %d: %s", 2 if part_2 else 1, answer)
 
 
-def day5o(example=False, override=False, **kwargs):
-    """???."""
-    _ = kwargs
-    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
-    if example:
-        day = """[9] [*9] [/2] [1->9] [oct] [bksp]"""
-    p = get_input(day=day, separator=" ", cast=lambda x: x.rstrip("\n").lstrip("[").rstrip("]"), override=override)
-    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
-    log.info(p)
-    p1 = p2 = 0
-    ans_set = set()
-    for x in itertools.product(p, repeat=3):
-        value = 0
-        print(x)
-        for y in x:
-            if "\n" in y:
-                y = y[:-2]
-                print(y)
-            if "*" in y:
-                value *= int(y.lstrip("*"))
-            elif "/" in y:
-                value //= int(y.lstrip("/"))
-            elif "->" in y:
-                a, b = y.split("->")
-                value = int(str(value).replace(a, b))
-            elif y == "oct":
-                value = int(oct(value)[2:])
-            elif y == "bksp":
-                s = str(value)[:-1]
-                value = int(s) if s else 0
-            else:
-                value = int(str(value) + y)
-        if value:
-            print(x, value)
-        ans_set.add(value)
-    # for x in p:
-    #     p1 += x
-    log.info("Part 1: %s", sum(ans_set))
-    log.info("Part 2: %s", p2)
+def button_dfs(buttons, value, limit, visited, p):  # Example function for DFS
+    """DFS search."""
+    log.debug("In  value: %6d limit: %2s     p:%s set:%s", value, limit, p, sorted(visited))
+    # _ = input()
+    if value not in visited:
+        visited.add(value)
+        if isinstance(limit, int):
+            limit -= 1
+            if limit < 0:
+                return
+        for i, button in enumerate(buttons):
+            b = [*p, i]
+            log.debug("Out value: %6d limit: %2s b:%d p:%s set:%s", button(value), limit, i, b, sorted(visited))
+            button_dfs(buttons, button(value), limit, visited, b)
 
 
 def day5(example=False, override=False, **kwargs):
-    """???."""
+    """Elvish microwave."""
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
         day = """[9] [*9] [/2] [1->9] [oct] [bksp]"""
-    p = get_input(day=day, separator=" ", cast=lambda x: x.rstrip("\n").lstrip("[").rstrip("]"), override=override)
-    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
-    log.info(p)
-    p1 = p2 = 0
-    ans_set = set()
-    size = 1
+    puzzle = get_input(day=day, separator=" ", cast=lambda x: x.rstrip("\n").lstrip("[").rstrip("]"), override=override)
+    log.debug(puzzle)
+    p1_buttons = []
+    p2_buttons = []
+    for button in puzzle:
+        if "*" in button:
+            mul = int(button.lstrip("*"))
+            p1_buttons.append(lambda x, mul=mul: x * mul)  # noqa: FURB118
+            p2_buttons.append(lambda x, mul=mul: x * mul if x * mul < 10000 else x)
+        elif "/" in button:
+            div = int(button.lstrip("/"))
+            p1_buttons.append(lambda x, div=div: x // div)  # noqa: FURB118
+            p2_buttons.append(lambda x, div=div: x // div if x // div < 10000 else x)
+        elif "->" in button:
+            a, b = button.split("->")
+            p1_buttons.append(lambda x, a=a, b=b: int(str(x).replace(a, b)))
+            p2_buttons.append(lambda x, a=a, b=b: int(str(x).replace(a, b)))
+        elif button == "oct":
+            p1_buttons.append(lambda x: int(f"{x:o}"))
+            p2_buttons.append(lambda x: int(f"{x:o}") if int(f"{x:o}") < 10000 else x)
+        elif button == "bksp":
+            p1_buttons.append(lambda x: int(str(x)[:-1]) if str(x)[:-1] else 0)
+            p2_buttons.append(lambda x: int(str(x)[:-1]) if str(x)[:-1] else 0)
+        else:
+            new_digit = button
+            p1_buttons.append(lambda x, new_digit=new_digit: int(str(x) + new_digit))
+            p2_buttons.append(lambda x, new_digit=new_digit: int(str(x) + new_digit) if len(str(x) + new_digit) <= 4 else x)
+    values = {0}
+    for i in range(3):
+        new = {button(value) for value in values for button in p1_buttons}
+        log.debug("%s %s %s", i, sorted(values), sorted(new))
+        values.update(new)
+    log.info("Part 1: %d", sum(values))
+    values = {0}
     while True:
-        for x in itertools.product(p, repeat=size):
-            value = 0
-            for y in x:
-                if "*" in y:
-                    n = value * int(y.lstrip("*"))
-                elif "/" in y:
-                    n = value // int(y.lstrip("/"))
-                elif "->" in y:
-                    a, b = y.split("->")
-                    n = int(str(value).replace(a, b))
-                elif y == "oct":
-                    n = int(oct(value)[2:])
-                elif y == "bksp":
-                    s = str(value)[:-1]
-                    n = int(s) if s else 0
-                else:
-                    n = int(str(value) + y)
-                if len(str(n)) < 5:
-                    value = n
-            ans_set.add(value)
-            # if value:
-            #     print(x, value)
-        print("size: ", size)
-        print(sum(ans_set))
-        size += 1
+        new = {button(value) for value in values for button in p2_buttons}
+        # log.info("%s %s", sorted(values), sorted(new))
+        if new == values:
+            break
+        values.update(new)
+    log.info("Part 2: %d", sum(values))
 
 
 # Template

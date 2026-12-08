@@ -150,7 +150,7 @@ lint.select = [
     "S113",  # request-without-timeout
     "S201",  # flask-debug-true  # ruff 0.0.291
     "S202",  # tarfile-unsafe-members
-    "S301",  # suspicious-pickle-usage
+  # "S301",  # suspicious-pickle-usage
     "S302",  # suspicious-marshal-usage
     "S303",  # suspicious-insecure-hash-usage
     "S304",  # suspicious-insecure-cipher-usage
