@@ -574,7 +574,7 @@ def button_dfs(buttons, value, limit, visited, p):  # Example function for DFS
             button_dfs(buttons, button(value), limit, visited, b)
 
 
-def day5(example=False, override=False, **kwargs):
+def day5o(example=False, override=False, **kwargs):
     """Elvish microwave."""
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
@@ -621,6 +621,52 @@ def day5(example=False, override=False, **kwargs):
             break
         values.update(new)
     log.info("Part 2: %d", sum(values))
+
+
+def day5(example=False, override=False, **kwargs):
+    """Elvish microwave."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """[9] [*9] [/2] [1->9] [oct] [bksp]"""
+    puzzle = get_input(day=day, separator=" ", cast=lambda x: x.rstrip("\n").lstrip("[").rstrip("]"), override=override)
+    # Parse the puzzle into lambda functions.
+    buttons = []
+    for button in puzzle:
+        if "*" in button:
+            mul = int(button.lstrip("*"))
+            buttons.append(lambda x, mul=mul: x * mul)  # noqa: FURB118
+        elif "/" in button:
+            div = int(button.lstrip("/"))
+            buttons.append(lambda x, div=div: x // div)  # noqa: FURB118
+        elif "->" in button:
+            a, b = button.split("->")
+            buttons.append(lambda x, a=a, b=b: int(str(x).replace(a, b)))
+        elif button == "oct":
+            buttons.append(lambda x: int(f"{x:o}"))
+        elif button == "bksp":
+            buttons.append(lambda x: int(str(x)[:-1]) if str(x)[:-1] else 0)
+        else:
+            new_digit = button
+            buttons.append(lambda x, new_digit=new_digit: int(str(x) + new_digit))
+    # Solve the puzzle.
+    p1_values = {0}
+    p2_values = {0}
+    i = 0
+    while True:
+        if i < 3:
+            new = {button(value) for value in p1_values for button in buttons}
+            p1_values.update(new)
+        if i == 3:
+            log.info("Part 1: %d", sum(p1_values))
+        new = {button(value) for value in p2_values for button in buttons if button(value) < 10000}
+        if new == p2_values:
+            break
+        p2_values.update(new)
+        i += 1
+    log.info("Part 2: %d", sum(p2_values))
+
+
 
 
 def day7(example=False, override=False, **kwargs):
