@@ -658,7 +658,6 @@ def day7(example=False, override=False, **kwargs):
                 # Middle and one side match that means the other side is at the same location.
                 for pair, middle in between_rules.items():
                     if middle == {rule[0]}:
-                        # breakpoint()
                         common = set(pair).intersection(set(outer))
                         if len(common) == 1:
                             a = set(pair).difference(common).pop()
@@ -667,7 +666,6 @@ def day7(example=False, override=False, **kwargs):
                 # Two between rules offset by the same distance means that the middle point is offset the same amount.
                 for first_pair, first_coord in [(k, v) for k, v in from_rules.items() if k[1] == rule[3]]:
                     for second_pair, second_coord in [(k, v) for k, v in from_rules.items() if k[1] == rule[5]]:
-                        # breakpoint()
                         if first_coord == second_coord and (first_pair[0], second_pair[0]) in between_rules:
                             other_point = between_rules[first_pair[0], second_pair[0]].pop()
                             between_rules[first_pair[0], second_pair[0]].add(other_point)
@@ -726,8 +724,8 @@ def day7(example=False, override=False, **kwargs):
         pos = nx.spring_layout(g, k=2, scale=5.0, seed=42)
         nx.draw(g, pos, with_labels=True, node_color=color_map)
         plt.show()
-    log.info("Shovel: %d,%d", *known_loc["SHOVEL"]) 
-    log.info("X: %d,%d", *known_loc.get("X", (0, 0))) 
+    log.info("Shovel: %d,%d", *known_loc["SHOVEL"])
+    log.info("X: %d,%d", *known_loc.get("X", (0, 0)))
 
 
 def day8(example=False, override=False, **kwargs):
