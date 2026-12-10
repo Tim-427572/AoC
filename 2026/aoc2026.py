@@ -573,6 +573,7 @@ def button_dfs(buttons, value, limit, visited, p):  # Example function for DFS
             log.debug("Out value: %6d limit: %2s b:%d p:%s set:%s", button(value), limit, i, b, sorted(visited))
             button_dfs(buttons, button(value), limit, visited, b)
 
+
 def day5(example=False, override=False, **kwargs):
     """Elvish microwave."""
     _ = kwargs
@@ -622,34 +623,21 @@ def day7(example=False, override=False, **kwargs):
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
-        day = """A is at 10606,13707
-B is +17,-161 from A
-C is -91,+60 from D
-E is at 10379,13888
-G is +0,-0 from H
-SHOVEL is between F and C
-F is at 9960,13817
-D is between E and B"""
+        day = ("A is at 10606,13707\nB is +17,-161 from A\nC is -91,+60 from D\nE is at 10379,13888\nG is +0,-0 from H"
+               "SHOVEL is between F and C\nF is at 9960,13817\nD is between E and B")
     p = get_input(day=day, separator="\n", cast=None, override=override)
     known_loc = {}
     from_rules = {}
-    from_pairs = set()
     between_rules = defaultdict(set)
     unknown_rules = set()
     for rule in [x.split(" ") for x in p]:
         if "at" in rule:
             x, y = map(int, rule[3].split(","))
             known_loc[rule[0]] = Coordinate([x, y])
-        # elif "from" in rule:
-        #     dist = Coordinate(tuple(map(int, rule[2].split(","))))
-        #     from_rule[rule[0]] = (rule[-1], dist)
-        #     from_rule[rule[-1]] = (rule[0], dist * -1)
-        # elif "betwen" in rule:
         else:
             unknown_rules.add(" ".join(rule))
             if "from" in rule:
                 pair = (rule[0], rule[-1])
-                from_pairs.add(pair)
                 from_rules[pair] = Coordinate(tuple(map(int, rule[2].split(","))))
                 from_rules[tuple(reversed(pair))] = Coordinate(tuple(map(int, rule[2].split(",")))) * -1
             elif "between" in rule:
@@ -657,7 +645,7 @@ D is between E and B"""
                 between_rules[rule[5], rule[3]].add(rule[0])
     # Alias nodes.
     aliases = set()
-    new_aliases = set([None])
+    new_aliases = {None}
     while new_aliases != aliases:
         new_aliases = aliases.copy()
         for rule in [x.split(" ") for x in unknown_rules]:
@@ -666,13 +654,7 @@ D is between E and B"""
                 # Between rules that share outer points which means the inner points are at the same location.
                 for point in between_rules.get(outer, {}):
                     if point != rule[0]:
-                        # log.info("%s->%s<-%s", rule[3], rule[0], rule[5])
-                        # log.info("%s->%s<-%s", outer[0], point, outer[1])
-                        # log.info(f"{rule[0]} is +0,-0 from {point}")  # noqa: FURB113
-                        # log.info(f"{point} is +0,-0 from {rule[0]}")
-                        # aliases.add(f"{rule[0]} is +0,-0 from {point}")  # noqa: FURB113
                         aliases.add(f"{point} is +0,-0 from {rule[0]}")
-                        # _=input()
                 # Middle and one side match that means the other side is at the same location.
                 for pair, middle in between_rules.items():
                     if middle == {rule[0]}:
@@ -681,13 +663,6 @@ D is between E and B"""
                         if len(common) == 1:
                             a = set(pair).difference(common).pop()
                             b = set(outer).difference(common).pop()
-                            # print(outer, pair, middle, a, b, common)
-                            # log.info("%s->%s<-%s", rule[3], rule[0], rule[5])
-                            # log.info("%s->%s<-%s", pair[0], middle.pop(), pair[1])
-                            # log.info(f"{a} is +0,-0 from {b}")
-                            # log.info(f"{b} is +0,-0 from {a}")
-                            # _ = input()
-                            # aliases.add(f"{a} is +0,-0 from {b}")
                             aliases.add(f"{b} is +0,-0 from {a}")
                 # Two between rules offset by the same distance means that the middle point is offset the same amount.
                 for first_pair, first_coord in [(k, v) for k, v in from_rules.items() if k[1] == rule[3]]:
@@ -696,97 +671,32 @@ D is between E and B"""
                         if first_coord == second_coord and (first_pair[0], second_pair[0]) in between_rules:
                             other_point = between_rules[first_pair[0], second_pair[0]].pop()
                             between_rules[first_pair[0], second_pair[0]].add(other_point)
-                            # log.info("%s->%s<-%s", rule[3], rule[0], rule[5])
-                            # log.info("%s %s", first_pair, first_coord)
-                            # log.info("%s %s", second_pair, second_coord)
-                            # log.info("%s->%s<-%s", first_pair[0], other_point, second_pair[0])
-                            # log.info(f"{rule[0]} is {first_coord[0] * -1},{first_coord[1] * -1} from {other_point}")
-                            # log.info(f"{other_point} is {first_coord[0] * 1},{first_coord[1] * 1} from {rule[0]}")
-                            # aliases.add(f"{rule[0]} is {first_coord[0] * -1},{first_coord[1] * -1} from {other_point}")
                             aliases.add(f"{other_point} is {first_coord[0] * 1},{first_coord[1] * 1} from {rule[0]}")
-                            # _ = input()
-                            # aliases.add(f"{rule[0]} is {first_coord[0]},{first_coord[1]} from {other_point}")  # noqa: RUF031
-                            # aliases.add(f"{other_point} is {first_coord[0] * -1},{first_coord[1] * -1} from {rule[0]}")  # noqa: RUF031
-                """
-                if (rule[3], rule[0]) in from_rules:
-                    d = from_rules[rule[0], rule[3]] * 2
-                    log.info("%s->%s<-%s", rule[3], rule[0], rule[5])
-                    log.info("%s %s", (rule[3], rule[0]), d)
-                    log.info(f"{rule[5]} is {d[0]},{d[1]} from {rule[3]}")
-                    aliases.add(f"{rule[5]} is {d[0]},{d[1]} from {rule[3]}")
-                    _ = input()
-                if (rule[5], rule[0]) in from_rules:
-                    d = from_rules[rule[5], rule[0]] * 2
-                    log.info("%s->%s<-%s", rule[5], rule[0], rule[3])
-                    log.info("%s %s", (rule[5], rule[0]), d)
-                    log.info(f"{rule[3]} is {d[0]},{d[1]} from {rule[5]}")
-                    aliases.add(f"{rule[3]} is {d[0]},{d[1]} from {rule[5]}")
-                    _ = input()
-                """
-
-    # for a in aliases:
-    #     log.info(a)
     unknown_rules.update(aliases)
-    # log.debug(known_loc)
-    # log.debug(unknown_loc)
     try:
         while "X" not in known_loc:
             to_remove = set()
             for rule in [x.split(" ") for x in unknown_rules]:
-                # log.info(" ".join(rule))
-                # if "QSDKK" in rule and "PST" in rule:
-                #     breakpoint()
-                # log.debug(rule)
                 if "from" in rule:
                     first = rule[0]
                     second = rule[-1]
-                    # log.debug("%s %s", first, second)
                     if second in known_loc:
                         x, y = map(int, rule[2].split(","))
                         known_loc[first] = known_loc[second] + (x, y)
-                        # log.info("%s %s %s", first, second, (x, y))
-                        # log.info(f"{first}:{known_loc[first]} = {second}:{known_loc[second]} + {(x, y)}")
-                        # log.info(" ".join(rule))
-                        # to_remove.add(" ".join(rule))
-                        # _ = input()
                     elif first in known_loc:
                         x, y = map(int, rule[2].split(","))
                         known_loc[second] = known_loc[first] - (x, y)
-                        # log.info("%s %s %s", first, second, (x, y))
-                        # log.info(f"{second}:{known_loc[second]} = {first}:{known_loc[first]} + {(x, y)}")
-                        # log.info(" ".join(rule))
-                        # to_remove.add(" ".join(rule))
-                    # if other not in known_loc and other not in unknown_loc:
-                    #     to_remove.add(l)
                 if "between" in rule:
                     left = rule[3]
                     middle = rule[0]
                     right = rule[5]
                     if left in known_loc and right in known_loc:
-                        known_loc[middle] = ((known_loc[left] - known_loc[right])*0.5) + known_loc[right]
-                        # log.info(f"middle {middle}:{known_loc[middle]} {left}:{known_loc[left]},{right}:{known_loc[right]}")
-                        # _ = input()
-                        # to_remove.add(" ".join(rule))
+                        known_loc[middle] = ((known_loc[left] - known_loc[right]) * 0.5) + known_loc[right]
                     elif middle in known_loc and left in known_loc:
                         known_loc[right] = (known_loc[middle] - known_loc[left]) + known_loc[middle]
-                        # log.info(f"right {right}:{known_loc[right]} {middle}:{known_loc[middle]},{left}:{known_loc[left]}")
-                        # _ = input()
-                        # to_remove.add(" ".join(rule))
                     elif middle in known_loc and right in known_loc:
                         known_loc[left] = (known_loc[middle] - known_loc[right]) + known_loc[middle]
-                        # log.info(f"left {left}:{known_loc[left]} {middle}:{known_loc[middle]},{right}:{known_loc[right]}")
-                        # _ = input()
-                        # to_remove.add(" ".join(rule))
-                    # if a not in known_loc and a not in unknown_loc:
-                    #     to_remove.add(l)
-                    # if b not in known_loc and b not in unknown_loc:
-                    #     to_remove.add(l)
-        # unknown_rules = unknown_rules.difference(to_remove)
-        log.debug("Remove %s", to_remove)
-        log.debug("")
-        log.debug("Known %s", sorted(known_loc.keys()))
-        log.debug("")
-        log.debug(unknown_rules)
+            unknown_rules = unknown_rules.difference(to_remove)
     except KeyboardInterrupt:
         log.info("stop")
     g = nx.DiGraph()
@@ -812,12 +722,12 @@ D is between E and B"""
             color_map.append("green")
         else:
             color_map.append("blue")
-    pos = nx.spring_layout(g, k=2, scale=5.0, seed=42)
-    # nx.draw(g, pos, with_labels=True, node_color=color_map)
-    # plt.show()
+    if kwargs.get("draw"):
+        pos = nx.spring_layout(g, k=2, scale=5.0, seed=42)
+        nx.draw(g, pos, with_labels=True, node_color=color_map)
+        plt.show()
     log.info("Shovel: %d,%d", *known_loc["SHOVEL"]) 
-    log.info("X: %d,%d", *known_loc.get("X", (0,0))) 
-    #     for l in loc:
+    log.info("X: %d,%d", *known_loc.get("X", (0, 0))) 
 
 
 def day8(example=False, override=False, **kwargs):
