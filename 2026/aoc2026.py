@@ -272,6 +272,9 @@ class Coordinate(tuple):  # noqa: SLOT001
     Used to store 2D position but still allow hashing and (x,y) notation which I like.
     """
 
+    def __new__(cls, *values):  # noqa: W291, E301
+        """Create a coordinate from an iterable or positional values."""
+        return super().__new__(cls, values[0] if len(values) == 1 else values)
     def __abs__(self):
         """Return absolute value for each part."""
         return Coordinate(abs(x) for x in self)
@@ -733,31 +736,199 @@ def day8(example=False, override=False, **kwargs):
     _ = kwargs
     day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
     if example:
-        day = """Seed: abcde
-Password start: 60
-Password length: 8
-"""
-    p = get_input(day=day, separator="\n", cast=None, override=override)
-    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
+        day = """Seed: abcde\nPassword start: 60\nPassword length: 8"""
+    p: any = get_input(day=day, separator="\n", cast=None, override=override)  # pyright: ignore[reportGeneralTypeIssues]
     log.info(p)
     p1 = p2 = 0
     seed = p[0].split(" ")[1]
     start = int(p[1].split(" ")[2])
     start += 100000000000000
     length = int(p[2].split(" ")[2])
-    step = 1
     password = " " + seed
     i = 1
     while len(password) < start + length:
-        password += "".join(reversed(password[i:i+i]))
+        password += "".join(reversed(password[i:i + i]))
         log.debug("%s %s", i, password)
         # _ = input()
         i += 1
-    log.info(password[start:start+length])
+    log.info(password[start:start + length])
     # for x in p:
     #     p1 += x
     log.info("Part 1: %s", p1)
     log.info("Part 2: %s", p2)
+
+
+def hamiltonian(graph):
+    """
+    Googling states that the loop is called a Hamiltonian cycle.
+
+    Returns:
+        list | None
+    """
+    start = next(iter(graph))
+    path = [start]
+    visited = {start}
+    stack = [iter(graph.neighbors(start))]
+
+    while stack:
+        if len(path) == len(graph):
+            return path
+        try:
+            neighbor = next(stack[-1])
+        except StopIteration:
+            stack.pop()
+            visited.remove(path.pop())
+            continue
+
+        if neighbor not in visited:
+            visited.add(neighbor)
+            path.append(neighbor)
+            stack.append(iter(graph.neighbors(neighbor)))
+    return None
+
+
+def day9(example=False, override=False, **kwargs):
+    """???."""
+    from numpy.lib.stride_tricks import sliding_window_view
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = ("...#..\n"
+               "......\n"
+               "F...F.\n"
+               "L..7..\n"
+               "......\n"
+               "...#..")
+        if kwargs.get("other"):
+            day = ("..........\n"
+                   ".|.F..|...\n"
+                   "..|....-..\n"
+                   "...L.F-..J\n"
+                   "L...#...-.\n"
+                   ".....-...|\n"
+                   "..7#L..|..\n"
+                   "|.........\n"
+                   "..||..-.-.\n"
+                   "..........")
+    wire_decoder = {frozenset([(1, 0), (0, 1)]): "F",
+                    frozenset([(-1, 0), (0, 1)]): "L",
+                    frozenset([(1, 0), (0, -1)]): "7",
+                    frozenset([(-1, 0), (0, -1)]): "J",
+                    frozenset([(0, -1), (0, 1)]): "-",
+                    frozenset([(-1, 0), (1, 0)]): "|"}
+    print_time = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
+    mainboard = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
+    mainboard = np.pad(mainboard, 1, mode="constant", constant_values="#")
+    # print_np(mainboard)
+    graph = nx.Graph()
+    offset = Coordinate((-1, -1))
+    for row in range(mainboard.shape[0] - 1):
+        for col in range(mainboard.shape[1] - 1):
+            # print_np(mainboard[row:row + 2, col:col + 2])
+            if mainboard[row, col] == "#":
+                continue
+            this = Coordinate(row, col)
+            if mainboard[row, col] in {".", "|", "7", "F"} and mainboard[row + 1, col] in {".", "|", "J", "L"}:
+                # log.info("Adding edge between (%d,%d) and (%d,%d)", row, col, row + 1, col)
+                below = Coordinate(row + 1, col)
+                graph.add_node(this + offset, shape=mainboard[*this])
+                graph.add_node(below + offset, shape=mainboard[*below])
+                graph.add_edge(this + offset, below + offset)
+            if mainboard[row, col] in {".", "-", "L", "F"} and mainboard[row, col + 1] in {".", "-", "J", "7"}:
+                # log.info("Adding edge between (%d,%d) and (%d,%d)", row, col, row, col + 1)
+                right = Coordinate(row, col + 1)
+                graph.add_node(this + offset, shape=mainboard[*this])
+                graph.add_node(right + offset, shape=mainboard[*right])
+                graph.add_edge(this + offset, right + offset)
+    changed = True
+    while changed:
+        changed = False
+        for node, data in graph.nodes(data=True):
+            # if node == Coordinate(5, 1):
+            #     breakpoint()
+            if data["shape"] != ".":
+                continue
+            neighbors = set(graph.neighbors(node))
+            must_connect = set()
+            possible_connect = set()
+            for neighbor in neighbors:
+                if graph.nodes[neighbor]["shape"] == ".":
+                    possible_connect.add(neighbor)
+                v = neighbor - node
+                if (v == Coordinate(-1, 0) and graph.nodes[neighbor]["shape"] in {"|", "F", "7"}) or\
+                   (v == Coordinate(1, 0) and graph.nodes[neighbor]["shape"] in {"|", "L", "J"}) or \
+                   (v == Coordinate(0, -1) and graph.nodes[neighbor]["shape"] in {"-", "F", "L"}) or \
+                   (v == Coordinate(0, 1) and graph.nodes[neighbor]["shape"] in {"-", "7", "J"}):
+                    must_connect.add(neighbor)
+            d = None
+            if len(must_connect) == 2:
+                d = frozenset(neighbor - node for neighbor in must_connect)
+                for neighbor in possible_connect:
+                    graph.remove_edge(node, neighbor)
+            elif len(must_connect.union(possible_connect)) == 2:
+                d = frozenset(neighbor - node for neighbor in must_connect.union(possible_connect))
+            if d:
+                data["shape"] = wire_decoder.get(d, "?")
+                changed = True
+
+    ans = 0
+    for node, data in graph.nodes(data=True):
+        if data["shape"] not in {".", "#"}:
+            ans += print_time[data["shape"]] * (1 + node[0] + node[1] * 1000)
+            # log.info("%d * (1 + %d + %d)", print_time[data["shape"]], node[0], node[1] * 1000)
+    log.info("Part 1: %d", ans)
+    cycle = hamiltonian(graph)
+    # log.info(cycle)
+    cycle.append(cycle[0])
+    for i in range(len(cycle) - 2):
+        s, m, e = cycle[i:i + 3]
+        if graph.nodes[m]["shape"] == ".":
+            d = frozenset([s - m, e - m])
+            graph.nodes[m]["shape"] = wire_decoder.get(d, "?")
+
+    ans = 0
+    for node, data in graph.nodes(data=True):
+        if data["shape"] not in {".", "#"}:
+            ans += print_time[data["shape"]] * (1 + node[0] + node[1] * 1000)
+    log.info("Part 2: %d", ans)
+
+    if kwargs.get("draw"):
+        color_map = ["green" if node in cycle else "lightblue" for node in graph.nodes]
+        # pos = nx.spring_layout(graph, k=2, scale=5.0, seed=42)
+        pos = {(row, col): (col, -row) for row, col in graph.nodes}
+        labels = nx.get_node_attributes(graph, "shape")
+        nx.draw(graph, pos, labels=labels, with_labels=True, node_color=color_map)
+        plt.axis("equal")
+        plt.show()
+
+
+def day11(example=False, override=False, **kwargs):
+    """???."""
+    _ = kwargs
+    day: int | str = int(inspect.currentframe().f_code.co_name.split("_")[0].strip("day"))  # type: ignore[union-attr]
+    if example:
+        day = """acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359"""
+    p = get_input(day=day, separator="\n", cast=None, override=override)
+    # p = get_np_input(day=day, separator="\n", cast=None, splitter=list, dtype=str, override=override)
+    log.info(p)
+    acc = 2026
+    for x in p:
+        log.info("before: %s", x)
+        x = x.split("=")[1].strip()
+        x = x + " else acc" if "if" in x else x
+        acc = eval(x)
+    log.info("Part 1: %s", acc)
 
 
 # Template
@@ -775,6 +946,7 @@ def dayx(example=False, override=False, **kwargs):
     #     p1 += x
     log.info("Part 1: %s", p1)
     log.info("Part 2: %s", p2)
+
 
 
 def main(argv=None):
